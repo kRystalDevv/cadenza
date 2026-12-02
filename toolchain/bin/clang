@@ -111,7 +111,7 @@ def main(argv):
         link.append(a); j += 1
     if arch == "arm64":
         # objects, -framework X and -lfoo go through; everything else the 32-bit path ignores is dropped above
-        cmd = [LLD, "-arch", "arm64", "-platform_version", "ios", "%d.%d" % ARM64_MIN, ARM64_SDK_VERSION,
+        cmd = [LLD, "-arch", "arm64", "-platform_version", "ios", minver, ARM64_SDK_VERSION,
                "-syslibroot", sysroot, "-o", out] + link + ["-lSystem", "-lobjc"]
         try:
             sys.exit(subprocess.call(cmd))

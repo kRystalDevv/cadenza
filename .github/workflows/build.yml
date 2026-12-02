@@ -1,0 +1,47 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Theos
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y lld
+          export THEOS="$(mktemp -d "$RUNNER_TEMP/theos.XXXXX")"
+          echo "THEOS=$THEOS" >> "$GITHUB_ENV"
+          git clone --recursive --depth=1 https://github.com/theos/theos.git "$THEOS"
+          curl -fsSL --retry 3 "https://github.com/L1ghtmann/llvm-project/releases/download/test-210562a/iOSToolchain-$(uname -m).tar.xz" |
+            tar -xJ -C "$THEOS/toolchain"
+          test -x "$THEOS/toolchain/linux/iphone/bin/clang"
+          "$THEOS/bin/install-sdk" iPhoneOS14.5
+          curl -fsSL --retry 3 https://github.com/ProcursusTeam/ldid/releases/download/v2.1.5-procursus8/ldid_linux_x86_64 -o "$RUNNER_TEMP/ldid-procursus"
+          chmod +x "$RUNNER_TEMP/ldid-procursus"
+
+      - name: Build ARM64 IPA
+        run: |
+          export IOS4_HOST_CLANG="$THEOS/toolchain/linux/iphone/bin/clang"
+          export LDID_REAL="$RUNNER_TEMP/ldid-procursus"
+          MAKEFLAGS="TARGET=iphone:clang:14.5:14.0 TARGET_CODESIGN=$PWD/toolchain/bin/ldid" tools/package.sh ipa
+          "$THEOS/toolchain/linux/iphone/bin/otool" -l .theos/_/Applications/Tempo.app/Tempo |
+            awk '$1 == "minos" && $2 == "14.0" {found=1} END {exit !found}'
+          unzip -t packages/Cadenza_*_arm64.ipa
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Cadenza-arm64
+          path: packages/Cadenza_*_arm64.ipa
+          if-no-files-found: error

@@ -35,8 +35,8 @@ esac
 rm -rf .theos                                  # never reuse binaries built for another variant
 # Stages .theos/_ (the final fakeroot step may fail; that's fine). Theos' own .deb goes to a scratch dir
 # so a failed fakeroot step can never leave a stub in packages/.
-make ARCHS="$ARCHS_" THEOS_PACKAGE_DIR="$PWD/.theos/pkg-scratch" package >/dev/null 2>&1 || true
-[ -f .theos/_/DEBIAN/control ] || { echo "staging failed - run 'make ARCHS=\"$ARCHS_\"' to see why" >&2; exit 1; }
+BUILD_LOG=$(make ARCHS="$ARCHS_" THEOS_PACKAGE_DIR="$PWD/.theos/pkg-scratch" package 2>&1) || true
+[ -f .theos/_/DEBIAN/control ] || { printf '%s\n' "$BUILD_LOG" >&2; exit 1; }
 
 if [ "$SERVICE" = 0 ]; then
     rm -f .theos/_/usr/libexec/tempod .theos/_/Library/LaunchDaemons/com.ios4music.tempod.plist
