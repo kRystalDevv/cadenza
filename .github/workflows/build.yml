@@ -18,14 +18,13 @@ jobs:
 
       - name: Install Theos
         run: |
-          sudo apt-get update
-          sudo apt-get install -y lld
           export THEOS="$(mktemp -d "$RUNNER_TEMP/theos.XXXXX")"
           echo "THEOS=$THEOS" >> "$GITHUB_ENV"
           git clone --recursive --depth=1 https://github.com/theos/theos.git "$THEOS"
           curl -fsSL --retry 3 "https://github.com/L1ghtmann/llvm-project/releases/download/test-210562a/iOSToolchain-$(uname -m).tar.xz" |
             tar -xJ -C "$THEOS/toolchain"
           test -x "$THEOS/toolchain/linux/iphone/bin/clang"
+          test -x "$THEOS/toolchain/linux/iphone/bin/ld"
           "$THEOS/bin/install-sdk" iPhoneOS14.5
           curl -fsSL --retry 3 https://github.com/ProcursusTeam/ldid/releases/download/v2.1.5-procursus8/ldid_linux_x86_64 -o "$RUNNER_TEMP/ldid-procursus"
           chmod +x "$RUNNER_TEMP/ldid-procursus"
@@ -33,6 +32,7 @@ jobs:
       - name: Build ARM64 IPA
         run: |
           export IOS4_HOST_CLANG="$THEOS/toolchain/linux/iphone/bin/clang"
+          export IOS4_LLD="$THEOS/toolchain/linux/iphone/bin/ld"
           export LDID_REAL="$RUNNER_TEMP/ldid-procursus"
           MAKEFLAGS="TARGET=iphone:clang:14.5:14.0 TARGET_CODESIGN=$PWD/toolchain/bin/ldid" tools/package.sh ipa
           "$THEOS/toolchain/linux/iphone/bin/otool" -l .theos/_/Applications/Tempo.app/Tempo |
