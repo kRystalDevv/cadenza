@@ -100,7 +100,7 @@ def check_slice(name, d, arch=None):
         r = check_cd(cd, d, blobs, "alternate CodeDirectory %d" % k)
         if r is False or not r[0]:
             ok = False
-    if is64 and not alts:
+    if is64 and not any(cd[37] == 2 for cd in [blobs[0], *alts]):
         print("  FAIL: arm64 slice has no SHA-256 code directory (iOS 12+ wants one)"); ok = False
     if 5 in blobs and is64 and 7 not in blobs:
         print("  FAIL: arm64 slice has XML entitlements but no DER entitlements"); ok = False
@@ -117,7 +117,7 @@ def main(path, want=None):
     if want is not None and have != sorted(ARCHS[a] for a in want):
         print("FAIL: slices present %s, expected %s" % (have, want)); good = False
     if sl is None:
-        good = check_slice(os.path.basename(path), d)
+        good &= bool(check_slice(os.path.basename(path), d))
     else:
         for ct, st, off, size, al in sl:
             if off % (1 << al):
