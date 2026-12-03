@@ -6,6 +6,9 @@
 #import "TPTheme.h"
 #import "TPHistory.h"
 #import "TPEqualizer.h"
+#if TP_WIFI_TRANSFER
+#import "TPWiFiTransferController.h"
+#endif
 #import <QuartzCore/QuartzCore.h>
 
 #pragma mark - helpers
@@ -1732,6 +1735,9 @@ static NSString *TPSizeString(unsigned long long b) {
                                               : @"Scanning…") : @"Up to date"]];
     if (lib.scanning) [rows addObject:[self row:@"progress" title:@"" sub:nil right:nil]];
     [rows addObject:[self row:@"action" title:@"Rescan Library" sub:@"rescan" right:nil]];
+#if TP_WIFI_TRANSFER
+    [rows addObject:[self row:@"push" title:@"Wi-Fi Transfer" sub:@"wifi" right:nil]];
+#endif
     [rows addObject:[self row:@"section" title:@"Playback" sub:nil right:nil]];
     [rows addObject:[self row:@"push" title:@"Equalizer" sub:@"eq" right:[TPEQStore summary]]];
     if ([TPPlayer serviceInstalled]) {
@@ -1763,7 +1769,8 @@ static NSString *TPSizeString(unsigned long long b) {
     [rows addObject:[self row:@"action" title:@"Clear Artwork Cache" sub:@"clearart"
                         right:TPSizeString([[TPArtworkStore shared] diskCacheSize])]];
     [rows addObject:[self row:@"section" title:@"About" sub:nil right:nil]];
-    [rows addObject:[self row:@"info" title:@"Cadenza" sub:nil right:@"1.5.0"]];
+    [rows addObject:[self row:@"info" title:@"Cadenza" sub:nil
+                        right:[[NSBundle mainBundle] objectForInfoDictionaryKey:@"CFBundleShortVersionString"]]];
     [rows addObject:[self row:@"info" title:@"Formats" sub:nil right:@"MP3, AAC, ALAC, Opus, FLAC"]];
 }
 
@@ -1841,6 +1848,9 @@ static NSString *TPSizeString(unsigned long long b) {
     if ([[r objectForKey:@"type"] isEqualToString:@"push"]) {
         UIViewController *pc;
         if ([[r objectForKey:@"sub"] isEqualToString:@"eq"]) pc = [[TPEqualizerController alloc] initWithBackTitle:@"Settings"];
+#if TP_WIFI_TRANSFER
+        else if ([[r objectForKey:@"sub"] isEqualToString:@"wifi"]) pc = [[TPWiFiTransferController alloc] init];
+#endif
         else pc = [[TPThemeController alloc] initWithBackTitle:@"Settings"];
         [self.navigationController pushViewController:pc animated:YES];
         [pc release];

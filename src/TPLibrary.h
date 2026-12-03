@@ -13,6 +13,7 @@ BOOL TPIsSupportedExtension(NSString *ext);
     NSArray *artists;     // sorted by name
     NSDictionary *trackByPath;
     BOOL scanning;
+    BOOL rescanPending;
     int scanCount;
     int scanTotal;        // files found by the current scan (0 while still looking for files)
     NSString *cachePath;

@@ -22,12 +22,25 @@ OPUS = third_party/opus
 OPUS_FILES = $(wildcard $(OPUS)/celt/*.c $(OPUS)/silk/*.c $(OPUS)/src/*.c)
 # playback engine code shared by the app and the background service
 SHARED_FILES = src/TPEngines.m src/TPPlayerCore.m src/TPIPC.m src/TPTags.m src/TPID3.m src/tp_opusfile.c src/tp_flac.c src/tp_mp4.c src/tp_eq.c $(OPUS_FILES)
-APP_FILES = $(filter-out $(SHARED_FILES),$(wildcard src/*.m))
+APP_FILES = $(filter-out $(SHARED_FILES),$(filter-out src/TPWiFiTransferController.m,$(wildcard src/*.m)))
 Tempo_FILES = $(APP_FILES) $(SHARED_FILES)
 Tempo_FRAMEWORKS = UIKit Foundation CoreFoundation CoreGraphics QuartzCore AudioToolbox ImageIO
 Tempo_CFLAGS = -fno-objc-arc -O2 -Wall -Wno-unused-variable \
 	-DHAVE_CONFIG_H -I$(OPUS) -I$(OPUS)/include -I$(OPUS)/celt -I$(OPUS)/silk -I$(OPUS)/silk/fixed -I$(OPUS)/src -Isrc -Ithird_party/dr_flac -w
 Tempo_CODESIGN_FLAGS = -Sentitlements.plist
+
+ifeq ($(ARCHS),arm64)
+ifeq ($(call __vercmp,$(_THEOS_TARGET_OS_DEPLOYMENT_VERSION),ge,12.0),1)
+# WebServerKit 3.5.5 (1d01e554fa3fb160acfeed0307c2c85b7d4f959e), iOS 12+.
+WEB_SERVER = third_party/WebServerKit/GCDWebServer
+TRANSFER_FILES = src/TPWiFiTransferController.m $(wildcard $(WEB_SERVER)/*/*.m)
+Tempo_FILES += $(TRANSFER_FILES)
+Tempo_CFLAGS += -DTP_WIFI_TRANSFER=1 -I$(WEB_SERVER)/Core -I$(WEB_SERVER)/Requests -I$(WEB_SERVER)/Responses
+Tempo_FRAMEWORKS += CFNetwork CoreServices
+Tempo_LIBRARIES += z
+$(foreach file,$(TRANSFER_FILES),$(eval $(file)_CFLAGS = -fobjc-arc -fblocks))
+endif
+endif
 
 include $(THEOS_MAKE_PATH)/application.mk
 

@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cadenza Wi-Fi Transfer</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { font: 1rem/1.55 system-ui, sans-serif; margin: 0 auto; padding: 2rem 1rem; max-width: 36rem; }
+  h1 { font-size: clamp(1.75rem, 6vw, 2.5rem); line-height: 1.15; margin: 0 0 .75rem; }
+  label { display: block; font-weight: 600; margin: 1rem 0 .25rem; }
+  input, button { font: inherit; max-width: 100%; min-height: 44px; box-sizing: border-box; }
+  input[type=password] { width: min(100%, 18rem); padding: .4rem .6rem; }
+  input[type=file]::file-selector-button { min-height: 44px; cursor: pointer; }
+  button { display: block; margin-top: .9rem; padding: .4rem 1rem; cursor: pointer; }
+  button:disabled { cursor: default; }
+  progress { width: 100%; }
+  li, #status { overflow-wrap: anywhere; }
+  #results:empty { display: none; }
+</style>
+<script defer src="/transfer.js"></script>
+<main>
+  <h1>Send music to Cadenza</h1>
+  <p>Choose music files and enter the session password shown in Cadenza. Keep Cadenza open until the upload finishes.</p>
+  <form id="transfer" autocomplete="off">
+    <label for="password">Session password</label>
+    <input id="password" type="password" autocapitalize="off" spellcheck="false" required>
+    <label for="files">Music files</label>
+    <input id="files" type="file" accept=".mp3,.m4a,.m4b,.opus,.ogg,.flac" multiple required>
+    <button id="send" type="submit">Upload Music</button>
+  </form>
+  <p id="status" role="status"></p>
+  <progress id="progress" aria-label="Current file upload progress" hidden></progress>
+  <ul id="results" aria-label="File results"></ul>
+</main>
+</html>

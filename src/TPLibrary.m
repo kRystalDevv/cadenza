@@ -192,6 +192,10 @@ static NSString *const kTPITunesMusicDir = @"/var/mobile/Media/iTunes_Control/Mu
     scanTotal = [[d objectForKey:@"total"] intValue];
     if ([[d objectForKey:@"done"] boolValue]) scanning = NO;
     [[NSNotificationCenter defaultCenter] postNotificationName:TPLibraryScanProgressNotification object:self userInfo:d];
+    if (!scanning && rescanPending) {
+        rescanPending = NO;
+        [self rescan];
+    }
 }
 
 #pragma mark - worker
@@ -201,6 +205,7 @@ static NSString *const kTPITunesMusicDir = @"/var/mobile/Media/iTunes_Control/Mu
 }
 
 - (void)rescan {
+    if (scanning) { rescanPending = YES; return; }
     [self launchWorkerScan:NO];
 }
 
