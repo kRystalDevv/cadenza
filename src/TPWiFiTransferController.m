@@ -12,6 +12,7 @@
 #include <fcntl.h>
 #include <ifaddrs.h>
 #include <limits.h>
+#include <math.h>
 #include <net/if.h>
 #include <stdlib.h>
 #include <string.h>
@@ -247,61 +248,65 @@ static void TPAddTransferHandlers(TPTransferServer *server, NSString *address) {
 
 @implementation TPWiFiTransferController {
     TPTransferServer *_server;
+    UIScrollView *_scroll;
     UILabel *_details;
     UIButton *_toggle;
     BOOL _restoreIdleTimer;
 }
 
 - (void)loadView {
-    UIView *view = [[UIView alloc] initWithFrame:CGRectZero];
+    CGRect frame = [[UIScreen mainScreen] applicationFrame];
+    UIView *view = [[UIView alloc] initWithFrame:frame];
     view.backgroundColor = [TPTheme background];
     self.view = view;
 
-    TPTopBar *bar = [[TPTopBar alloc] initWithWidth:view.bounds.size.width backTitle:@"Settings"];
+    TPTopBar *bar = [[TPTopBar alloc] initWithWidth:frame.size.width backTitle:@"Settings"];
     bar.titleLabel.text = @"Wi-Fi Transfer";
+    bar.titleLabel.hidden = NO;
     [bar.backButton addTarget:self action:@selector(back) forControlEvents:UIControlEventTouchUpInside];
-    bar.autoresizingMask = UIViewAutoresizingFlexibleWidth;
     [view addSubview:bar];
 
-    UIScrollView *scroll = [[UIScrollView alloc] initWithFrame:CGRectZero];
-    scroll.translatesAutoresizingMaskIntoConstraints = NO;
-    scroll.indicatorStyle = [TPTheme indicatorStyle];
-    [view addSubview:scroll];
+    _scroll = [[UIScrollView alloc] initWithFrame:CGRectMake(0, 44, frame.size.width, frame.size.height - 44)];
+    _scroll.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+    _scroll.indicatorStyle = [TPTheme indicatorStyle];
+    [view addSubview:_scroll];
 
     _details = [[UILabel alloc] initWithFrame:CGRectZero];
     _details.numberOfLines = 0;
     _details.font = [UIFont preferredFontForTextStyle:UIFontTextStyleBody];
     _details.adjustsFontForContentSizeCategory = YES;
     _details.textColor = [TPTheme textPrimary];
+    [_scroll addSubview:_details];
 
-    _toggle = [UIButton buttonWithType:UIButtonTypeSystem];
+    _toggle = [UIButton buttonWithType:UIButtonTypeCustom];
     _toggle.contentHorizontalAlignment = UIControlContentHorizontalAlignmentLeft;
     _toggle.titleLabel.font = [UIFont preferredFontForTextStyle:UIFontTextStyleHeadline];
     _toggle.titleLabel.adjustsFontForContentSizeCategory = YES;
     _toggle.titleLabel.numberOfLines = 0;
-    _toggle.tintColor = [TPTheme accent];
-    [_toggle addTarget:self action:@selector(toggle) forControlEvents:UIControlEventTouchUpInside];
+    [_toggle setTitleColor:[TPTheme accent] forState:UIControlStateNormal];
+    [_toggle addTarget:self action:@selector(toggleTransfer) forControlEvents:UIControlEventTouchUpInside];
+    [_scroll addSubview:_toggle];
 
-    UIStackView *stack = [[UIStackView alloc] initWithArrangedSubviews:@[_details, _toggle]];
-    stack.axis = UILayoutConstraintAxisVertical;
-    stack.spacing = 16;
-    stack.translatesAutoresizingMaskIntoConstraints = NO;
-    [scroll addSubview:stack];
-    [NSLayoutConstraint activateConstraints:@[
-        [scroll.topAnchor constraintEqualToAnchor:view.topAnchor constant:44],
-        [scroll.bottomAnchor constraintEqualToAnchor:view.bottomAnchor],
-        [scroll.leadingAnchor constraintEqualToAnchor:view.leadingAnchor],
-        [scroll.trailingAnchor constraintEqualToAnchor:view.trailingAnchor],
-        [stack.topAnchor constraintEqualToAnchor:scroll.contentLayoutGuide.topAnchor constant:20],
-        [stack.bottomAnchor constraintEqualToAnchor:scroll.contentLayoutGuide.bottomAnchor constant:-20],
-        [stack.leadingAnchor constraintEqualToAnchor:scroll.contentLayoutGuide.leadingAnchor constant:16],
-        [stack.trailingAnchor constraintEqualToAnchor:scroll.contentLayoutGuide.trailingAnchor constant:-16],
-        [stack.widthAnchor constraintEqualToAnchor:scroll.frameLayoutGuide.widthAnchor constant:-32],
-        [_toggle.heightAnchor constraintGreaterThanOrEqualToConstant:44]
-    ]];
-    [self stop];
+    [self stopTransfer];
     [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(stopForBackground:)
                                                  name:UIApplicationDidEnterBackgroundNotification object:nil];
+}
+
+- (void)viewDidLayoutSubviews {
+    [super viewDidLayoutSubviews];
+    CGFloat width = _scroll.bounds.size.width - 32;
+    if (width <= 0) return;
+    CGSize limit = CGSizeMake(width, CGFLOAT_MAX);
+    CGFloat detailHeight = ceil([_details sizeThatFits:limit].height);
+    CGFloat buttonHeight = MAX(44, ceil([_toggle.titleLabel sizeThatFits:limit].height));
+    _details.frame = CGRectMake(16, 20, width, detailHeight);
+    _toggle.frame = CGRectMake(16, CGRectGetMaxY(_details.frame) + 16, width, buttonHeight);
+    _scroll.contentSize = CGSizeMake(_scroll.bounds.size.width, CGRectGetMaxY(_toggle.frame) + 20);
+}
+
+- (void)setTransferDetails:(NSString *)text {
+    _details.text = text;
+    [self.view setNeedsLayout];
 }
 
 - (void)dealloc {
@@ -310,11 +315,11 @@ static void TPAddTransferHandlers(TPTransferServer *server, NSString *address) {
 }
 
 - (void)back {
-    [self stop];
+    [self stopTransfer];
     [self.navigationController popViewControllerAnimated:YES];
 }
 
-- (void)stopForBackground:(NSNotification *)notification { [self stop]; }
+- (void)stopForBackground:(NSNotification *)notification { [self stopTransfer]; }
 
 - (void)endSession {
     TPTransferServer *server = _server;
@@ -325,22 +330,22 @@ static void TPAddTransferHandlers(TPTransferServer *server, NSString *address) {
     [UIApplication sharedApplication].idleTimerDisabled = _restoreIdleTimer;
 }
 
-- (void)stop {
+- (void)stopTransfer {
     [self endSession];
-    _details.text = @"Open the transfer page in a browser on the same Wi-Fi network. Keep Cadenza open during uploads.";
+    [self setTransferDetails:@"Open the transfer page in a browser on the same Wi-Fi network. Keep Cadenza open during uploads."];
     [_toggle setTitle:@"Start Transfer" forState:UIControlStateNormal];
 }
 
-- (void)toggle {
-    if (_server) { [self stop]; return; }
+- (void)toggleTransfer {
+    if (_server) { [self stopTransfer]; return; }
     in_addr_t address, mask;
     if (!TPWiFiAddress(&address, &mask)) {
-        _details.text = @"Connect to Wi-Fi and tap Start Transfer again.";
+        [self setTransferDetails:@"Connect to Wi-Fi and tap Start Transfer again."];
         return;
     }
     int music = TPOpenMusicDirectory();
     if (music < 0) {
-        _details.text = @"Cadenza couldn’t open its Documents/Music folder.";
+        [self setTransferDetails:@"Cadenza couldn’t open its Documents/Music folder."];
         return;
     }
     TPTransferServer *server = [[TPTransferServer alloc] init];
@@ -358,14 +363,14 @@ static void TPAddTransferHandlers(TPTransferServer *server, NSString *address) {
     if (![server startWithOptions:@{GCDWebServerOption_ConnectionClass:TPTransferConnection.class,
                                     GCDWebServerOption_AutomaticallySuspendInBackground:@NO}
                             error:&error]) {
-        _details.text = @"Cadenza couldn’t start the transfer. Check Local Network access in iOS Settings and try again.";
+        [self setTransferDetails:@"Cadenza couldn’t start the transfer. Check Local Network access in iOS Settings and try again."];
         return;
     }
     _server = server;
     _restoreIdleTimer = [UIApplication sharedApplication].idleTimerDisabled;
     [UIApplication sharedApplication].idleTimerDisabled = YES;
-    _details.text = [NSString stringWithFormat:@"Local URL\nhttp://%@:%lu/\n\nSession password\n%@\n\nKeep Cadenza open and use a browser on the same Wi-Fi.",
-                     host, (unsigned long)server.port, server.password];
+    [self setTransferDetails:[NSString stringWithFormat:@"Local URL\nhttp://%@:%lu/\n\nSession password\n%@\n\nKeep Cadenza open and use a browser on the same Wi-Fi.",
+                     host, (unsigned long)server.port, server.password]];
     [_toggle setTitle:@"Stop Transfer" forState:UIControlStateNormal];
 }
 @end
